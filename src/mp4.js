@@ -416,15 +416,24 @@
     return { brand, fragmented, duration: movieDuration, tracks };
   };
 
-  // Which sample to start decoding from so the frame shown at `time` can be made.
+  // Which sample to start decoding from so the frame shown at `time` can be made:
+  // the last keyframe at or before it.
   mp4.syncBefore = function (track, time) {
     const s = track.samples;
-    let best = 0;
-    for (let i = 0; i < track.sampleCount; i++) {
-      if (s.sync[i] && s.pts[i] <= time + 1e-6) best = i;
-      if (s.pts[i] > time + 2) break;
+    if (!track._sync) {
+      const list = [];
+      for (let i = 0; i < track.sampleCount; i++) if (s.sync[i]) list.push(i);
+      track._sync = Int32Array.from(list.length ? list : [0]);
     }
-    return best;
+    const sync = track._sync;
+    let lo = 0;
+    let hi = sync.length - 1;
+    if (s.pts[sync[0]] > time + 1e-6) return sync[0];
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (s.pts[sync[mid]] <= time + 1e-6) lo = mid; else hi = mid - 1;
+    }
+    return sync[lo];
   };
 
   // ---------- writing ----------
