@@ -1277,7 +1277,10 @@
       video.src = lastUrl;
       // Show a frame from a little way in, rather than the first (often a blank fade).
       video.addEventListener('loadedmetadata', () => { video.currentTime = Math.min(2.5, video.duration / 3); }, { once: true });
-      $('save-done-note').textContent = file + ', ' + core.friendlyLength(result.duration) + ', ' + result.width + ' × ' + result.height + '. Made in ' + core.friendlyLength(result.seconds) + ' on this computer.';
+      let note = file + ', ' + core.friendlyLength(result.duration) + ', ' + result.width + ' × ' + result.height + '. Made in ' + core.friendlyLength(result.seconds) + ' on this computer.';
+      if (result.audioCodec === 'opus') note += ' This browser saves sound as Opus, which plays in browsers, VLC, YouTube and most phones. If a TV or Windows Media Player plays it silently, save the movie again in Chrome or Edge.';
+      if (result.videoCodec && result.videoCodec.startsWith('vp09')) note += ' This browser couldn\'t make H.264 video, so it\'s VP9: it plays in browsers, VLC and on YouTube.';
+      $('save-done-note').textContent = note;
       showSaveStep('done');
       link.focus();
       document.body.dataset.saved = JSON.stringify({ size: result.blob.size, video: result.videoCodec, audio: result.audioCodec, width: result.width, height: result.height, duration: result.duration });

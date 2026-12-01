@@ -115,10 +115,13 @@
     c.imageSmoothingEnabled = true;
   }
 
+  // Blur src over the whole of c. It's drawn a little bigger than the canvas, because a blur
+  // fades to nothing at the edges of what it blurs, which would leave dark borders.
   function blurInto(c, src, w, h, radius, kit) {
     if (canFilter(c)) {
+      const pad = Math.ceil(radius * 2.5);
       c.filter = 'blur(' + radius.toFixed(1) + 'px)';
-      c.drawImage(src, 0, 0, w, h);
+      c.drawImage(src, -pad, -pad, w + pad * 2, h + pad * 2);
       c.filter = 'none';
     } else {
       // Two steps down and back up looks close enough to a blur.
@@ -719,13 +722,15 @@
     c.restore();
   }
 
+  // A title card: the colour, a little lighter in the middle. Black stays plain black.
   function drawCard(c, item, lt, d, w, h) {
     c.fillStyle = item.bg;
     c.fillRect(0, 0, w, h);
+    if (item.bg === '#000000') return;
     const light = draw.isLight(item.bg);
-    const g = c.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h / 2, Math.hypot(w, h) * 0.6);
-    g.addColorStop(0, light ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.1)');
-    g.addColorStop(1, light ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.35)');
+    const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.hypot(w, h) * 0.6);
+    g.addColorStop(0, light ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)');
+    g.addColorStop(1, light ? 'rgba(0,0,0,0.05)' : 'rgba(0,0,0,0.28)');
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
   }
