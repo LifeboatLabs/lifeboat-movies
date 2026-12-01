@@ -291,7 +291,7 @@
     if (m.kind === 'audio') return h('span', { class: cls + ' audio' }, icon('music'));
     if (!lib.has(id)) return h('span', { class: cls + ' missing', text: 'File missing' });
     const url = lib.thumbUrl(id);
-    return h('span', { class: cls }, url ? h('img', { src: url, alt: '' }) : null);
+    return h('span', { class: cls }, url ? h('img', { src: url, alt: '', draggable: 'false' }) : null);
   }
 
   function renderClips(body) {
@@ -918,7 +918,7 @@
       pic.style.color = draw.isLight(it.bg) ? '#13233a' : '#fff';
     } else {
       const url = lib.has(it.mediaId) ? lib.thumbUrl(it.mediaId) : null;
-      pic = h('span', { class: 'frame-pic' }, url ? h('img', { src: url, alt: '' }) : h('span', { class: 'frame-pic card', text: 'File missing' }));
+      pic = h('span', { class: 'frame-pic' }, url ? h('img', { src: url, alt: '', draggable: 'false' }) : h('span', { class: 'frame-pic card', text: 'File missing' }));
     }
     pic.append(h('span', { class: 'len', text: core.timecode(lay.durs[i]) }));
     const marks = [];
@@ -1025,7 +1025,8 @@
     const at = dropIndex(e.clientX);
     const mediaId = e.dataTransfer.getData('text/x-lbm-media');
     const from = e.dataTransfer.getData('text/x-lbm-item');
-    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+    // Our own clips first: a dragged picture can also look like a file to the browser.
+    if (!mediaId && from === '' && e.dataTransfer.files && e.dataTransfer.files.length) {
       addFiles(e.dataTransfer.files, at);
     } else if (mediaId && project.media[mediaId]) {
       const m = project.media[mediaId];
@@ -1366,13 +1367,14 @@
 
   let dragDepth = 0;
   const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  const fromOutside = (e) => hasFiles(e) && ![...e.dataTransfer.types].some((t) => t.startsWith('text/x-lbm'));
   window.addEventListener('dragenter', (e) => {
-    if (!hasFiles(e)) return;
+    if (!fromOutside(e)) return;
     dragDepth++;
     $('dropping').hidden = false;
   });
   window.addEventListener('dragleave', (e) => {
-    if (!hasFiles(e)) return;
+    if (!fromOutside(e)) return;
     dragDepth = Math.max(0, dragDepth - 1);
     if (!dragDepth) $('dropping').hidden = true;
   });
@@ -1382,7 +1384,11 @@
   window.addEventListener('drop', (e) => {
     dragDepth = 0;
     $('dropping').hidden = true;
-    if (!hasFiles(e)) return;
+    const types = e.dataTransfer ? [...e.dataTransfer.types] : [];
+    if (!hasFiles(e) || types.includes('text/x-lbm-item') || types.includes('text/x-lbm-media')) {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     addFiles(e.dataTransfer.files, insertPoint());
   });

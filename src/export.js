@@ -297,7 +297,9 @@
       },
       audio: audioChunks.length ? {
         codec: acfg.codec, sampleRate: core.SAMPLE_RATE, channels: 2, bitrate: core.AUDIO_BITRATE,
-        description: audioMeta && audioMeta.description ? new Uint8Array(audioMeta.description.buffer || audioMeta.description, audioMeta.description.byteOffset || 0, audioMeta.description.byteLength) : null,
+        description: audioMeta && audioMeta.description ? new Uint8Array(audioMeta.description.buffer || audioMeta.description, audioMeta.description.byteOffset || 0, audioMeta.description.byteLength)
+          // If an AAC encoder doesn't say, it's AAC-LC, 48 kHz, stereo: AudioSpecificConfig 0x11 0x90.
+          : acfg.codec.startsWith('mp4a') ? Uint8Array.of(0x11, 0x90) : null,
       } : null,
     });
     for (const c of videoChunks) muxer.add('video', c);

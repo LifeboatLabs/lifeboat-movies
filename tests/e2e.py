@@ -172,6 +172,37 @@ async def main():
         await pg.keyboard.press('Control+y')
         check(await pg.evaluate(f"LM.app.project.items[{clip_index}].caption.text") == 'Mia is 7', 'redo puts them back')
 
+        # Split the test pattern video in the middle, then undo.
+        await pg.click(f'#strip .frame[data-index="{clip_index}"]')
+        mid = lay_mid = await pg.evaluate(f"(() => {{ const L = LM.core.layout(LM.app.project); return L.starts[{clip_index}] + L.durs[{clip_index}] / 2; }})()")
+        await pg.evaluate(f'LM.app.player.seek({mid})')
+        n = await pg.evaluate('LM.app.project.items.length')
+        await pg.locator('#pane button', has_text='Split here').click()
+        halves = await pg.evaluate(f"[LM.app.project.items[{clip_index}], LM.app.project.items[{clip_index} + 1]].map(x => [x.in, x.out])")
+        check(await pg.evaluate('LM.app.project.items.length') == n + 1 and abs(halves[0][1] - 2) < 0.05 and abs(halves[1][0] - 2) < 0.05, 'Split here makes two clips at the right moment: %s' % halves)
+        await pg.click('#undo')
+        # Start here: use the clip from one second in.
+        await pg.click(f'#strip .frame[data-index="{clip_index}"]')
+        start = await pg.evaluate(f"LM.core.layout(LM.app.project).starts[{clip_index}]")
+        await pg.evaluate(f'LM.app.player.seek({start} + 1)')
+        await pg.locator('#pane button', has_text='Start here').click()
+        check(abs(await pg.evaluate(f"LM.app.project.items[{clip_index}].in") - 1) < 0.05, 'Start here trims the start of the video')
+        await pg.click('#undo')
+        check(await pg.evaluate('LM.app.project.items.length') == n and await pg.evaluate(f"LM.app.project.items[{clip_index}].in") == 0, 'undo puts the whole clip back')
+
+        # Drag a clip from Your clips onto the storyboard, then drag a frame to the end.
+        await pg.click('#back')
+        n = await pg.evaluate('LM.app.project.items.length')
+        await pg.drag_and_drop('.clip:has-text("blue") .clip-main', '#strip .frame[data-index="1"]', target_position={'x': 10, 'y': 30})
+        check(await pg.evaluate('LM.app.project.items.length') == n + 1 and await pg.evaluate("LM.app.project.media[LM.app.project.items[1].mediaId].name") == 'blue.jpg', 'dragging a clip onto the storyboard puts it where it lands')
+        # (Both ends stay on screen: Playwright scrolls between pressing and moving, which no person does.)
+        first = await pg.evaluate('LM.app.project.items[1].id')
+        await pg.drag_and_drop('#strip .frame[data-index="1"]', '#strip .frame[data-index="4"]', target_position={'x': 10, 'y': 30})
+        check(await pg.evaluate('LM.app.project.items[3].id') == first, 'dragging a frame along the storyboard moves it there')
+        await pg.click('#undo')
+        await pg.click('#undo')
+        check(await pg.evaluate('LM.app.project.items.length') == n, 'and both can be undone')
+
         # Keyboard: move a clip with Ctrl+arrow, then put it back.
         order = await pg.evaluate("LM.app.project.items.map(x => x.id).join()")
         await pg.focus('#strip .frame[data-index="2"]')
