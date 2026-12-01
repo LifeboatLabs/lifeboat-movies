@@ -1,0 +1,23 @@
+name: Check
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tools for the tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install playwright pillow
+      - name: Unit tests
+        run: node tests/unit.test.js
+      - name: Browser test (makes a movie in Chrome and checks it with ffmpeg)
+        run: python3 tests/e2e.py
+        env:
+          CHROME: /usr/bin/google-chrome
