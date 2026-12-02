@@ -117,7 +117,8 @@ async def main():
 
         # AutoMovie.
         await pg.click('[data-task="auto"]')
-        await pg.check('input[name="auto-style"][value="classic"]')
+        await pg.click('#auto-styles .choice:has(input[value="classic"])')
+        check(await pg.evaluate("[...document.querySelectorAll('#auto-styles canvas')].every(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < d.length; i += 400) lit += d[i] + d[i + 1] + d[i + 2] > 60; return lit > 20; })"), 'each AutoMovie style shows a preview made from your clips')
         await pg.fill('#auto-title-text', 'Test movie')
         await shot(pg, 'automovie')
         await pg.click('#auto-form button[value="make"]')
@@ -175,7 +176,7 @@ async def main():
         # Split the test pattern video in the middle, then undo.
         await pg.click(f'#strip .frame[data-index="{clip_index}"]')
         mid = lay_mid = await pg.evaluate(f"(() => {{ const L = LM.core.layout(LM.app.project); return L.starts[{clip_index}] + L.durs[{clip_index}] / 2; }})()")
-        await pg.evaluate(f'LM.app.player.seek({mid})')
+        await pg.evaluate(f'LM.app.player.pause(); LM.app.player.seek({mid})')
         n = await pg.evaluate('LM.app.project.items.length')
         await pg.locator('#pane button', has_text='Split here').click()
         halves = await pg.evaluate(f"[LM.app.project.items[{clip_index}], LM.app.project.items[{clip_index} + 1]].map(x => [x.in, x.out])")
@@ -184,7 +185,7 @@ async def main():
         # Start here: use the clip from one second in.
         await pg.click(f'#strip .frame[data-index="{clip_index}"]')
         start = await pg.evaluate(f"LM.core.layout(LM.app.project).starts[{clip_index}]")
-        await pg.evaluate(f'LM.app.player.seek({start} + 1)')
+        await pg.evaluate(f'LM.app.player.pause(); LM.app.player.seek({start} + 1)')
         await pg.locator('#pane button', has_text='Start here').click()
         check(abs(await pg.evaluate(f"LM.app.project.items[{clip_index}].in") - 1) < 0.05, 'Start here trims the start of the video')
         await pg.click('#undo')
@@ -281,6 +282,13 @@ async def main():
         check(await pg.evaluate("LM.app.project.name") == 'Test movie', 'and so is the name')
         await shot(pg, 'reloaded')
 
+        # Shape: tall for phones, then back to wide.
+        await pg.click('#aspect button[data-value="9:16"]')
+        dims = await pg.evaluate("[LM.app.project.aspect, document.getElementById('canvas').width < document.getElementById('canvas').height]")
+        check(dims == ['9:16', True], 'choosing Tall makes the movie tall')
+        await pg.keyboard.press('ArrowLeft')
+        check(await pg.evaluate('LM.app.project.aspect') == '16:9', 'arrow keys move between the shapes')
+
         # Phone-sized screen.
         await pg.set_viewport_size({'width': 390, 'height': 844})
         await asyncio.sleep(0.5)
@@ -293,6 +301,14 @@ async def main():
         await pg.click('#new')
         await pg.click('#new-dialog button[value="new"]')
         check(await wait_for(pg, 'LM.app.project.items.length === 0 && LM.app.project.order.length === 0', 5), 'New movie clears the storyboard and the clips')
+
+        # The example movie, for people without files to hand.
+        await pg.click('#try-example')
+        check(await wait_for(pg, "LM.app.project.items.length === 6 && LM.app.project.music.length === 1", 30), 'Try an example makes a whole movie')
+        check(await pg.evaluate("LM.app.project.items.filter(x => x.caption).length") == 4 and await pg.evaluate("LM.app.project.name") == 'Launch day', 'with words on every clip and its own name')
+        await asyncio.sleep(1.5)
+        check(await pg.evaluate('LM.app.player.playing'), 'and it starts playing')
+        await shot(pg, 'example')
 
         check(not errors, 'no errors in the console: %s' % errors[:3])
         check(not await pg.evaluate('window.__csp'), 'nothing broke the content security policy')

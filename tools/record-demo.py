@@ -76,7 +76,7 @@ async def main():
         await asyncio.sleep(1.4)
         await pg.click('[data-task="auto"]')
         await asyncio.sleep(0.9)
-        await pg.click('#auto-styles .choice:nth-of-type(3)')
+        await pg.click('#auto-styles .choice:has(input[value="party"])')
         await asyncio.sleep(0.6)
         await pg.fill('#auto-title-text', '')
         await pg.type('#auto-title-text', 'Launch day', delay=70)
@@ -106,7 +106,7 @@ async def main():
         await pg.click('#play')
         await pg.click('#save')
         await asyncio.sleep(1.0)
-        await pg.click('#save-sizes .choice:nth-of-type(2)')
+        await pg.click('#save-sizes .choice:has(input[value="720"])')
         await asyncio.sleep(0.6)
         async with pg.expect_download(timeout=600000) as dl:
             await pg.click('#save-go')

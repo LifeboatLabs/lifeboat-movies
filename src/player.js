@@ -22,7 +22,6 @@
       this.photos = new Map(); // media id: ImageBitmap
       this.loading = new Set();
       this.comp = new draw.Compositor(canvas.width, canvas.height);
-      this.comp.emptyText = 'Your movie will play here';
       this.draft = null;
       this.frameRequest = 0;
       this.loop = this.loop.bind(this);
@@ -125,6 +124,24 @@
       }
       this.render();
       if (this.playing) this.frameRequest = requestAnimationFrame(this.loop);
+    }
+
+    // A film leader counting down 3, 2, 1 on an empty monitor, once, when the page opens.
+    intro() {
+      if (this.lay.total > 0) return;
+      const start = performance.now();
+      const step = (now) => {
+        const t = (now - start) / 1000;
+        if (this.lay.total > 0 || this.playing || this.draft || t >= 3.5) {
+          this.comp.introTime = null;
+          this.requestRender();
+          return;
+        }
+        this.comp.introTime = t;
+        this.render();
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
     }
 
     requestRender() {

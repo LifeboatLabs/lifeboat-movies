@@ -4,7 +4,7 @@
   'use strict';
 
   const core = {};
-  core.VERSION = 1;
+  core.VERSION = 2;
   core.NAME = 'Lifeboat Movies';
   core.FPS = 30;
   core.SAMPLE_RATE = 48000;

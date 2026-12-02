@@ -1,8 +1,10 @@
-# Lifeboat Movies
-
-A free movie maker that runs in your browser, in the spirit of Windows Movie Maker. Add photos, videos and music, put them in order on the storyboard, add titles, transitions and effects, and save an MP4 you can share. Nothing is uploaded: your files stay on your computer.
-
-**[Open Lifeboat Movies](https://lifeboatlabs.github.io/lifeboat-movies/)**. There's nothing to install and no account.
+<p align="center"><img src="favicon.svg" width="76" height="76" alt=""></p>
+<h1 align="center">Lifeboat Movies</h1>
+<p align="center"><b>A free movie maker in your browser, in the spirit of Windows Movie Maker.</b><br>
+Add photos, videos and music, then titles, transitions and effects, and save an MP4 you can share.<br>
+Nothing is uploaded: your files stay on your computer.</p>
+<p align="center"><a href="https://lifeboatlabs.github.io/lifeboat-movies/"><b>Open Lifeboat Movies</b></a><br>
+Nothing to install, no account. No photos to hand? Press <b>Try an example</b>.</p>
 
 ![Lifeboat Movies: photos and videos go on the storyboard, AutoMovie makes a movie with a title, transitions and music, and Save movie makes an MP4](images/demo.gif)
 

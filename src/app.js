@@ -152,9 +152,9 @@
     $('redo').disabled = !redos.length;
     $('docname').textContent = project.name;
     document.title = project.name + ' – Lifeboat Movies';
-    $('aspect').value = project.aspect;
-    $('fit').value = project.fit;
+    renderLook();
     $('balance').value = Math.round(project.balance * 100);
+    fill($('balance'));
     persistSoon();
   }
 
@@ -253,13 +253,8 @@
     renderBoard();
   });
 
-  function renderTip() {
-    let tip;
-    if (!project.order.length) tip = 'Start by adding photos and videos. You can also drop them anywhere on this page.';
-    else if (!project.items.length) tip = 'Drag clips down to the storyboard, or let AutoMovie make a movie for you.';
-    else if (mode === 'transitions') tip = 'Hover over a transition to see it move.';
-    else tip = 'Click a clip on the storyboard to change it. Click a circle between two clips to choose a transition.';
-    $('tip').textContent = tip;
+  // Show which task the middle pane is doing.
+  function markTask() {
     for (const b of document.querySelectorAll('.task')) {
       const t = b.dataset.task;
       const on = (t === 'titles' && mode === 'titles') || (t === 'transitions' && mode === 'transitions') || (t === 'effects' && mode === 'effects');
@@ -282,7 +277,7 @@
     if (mode === 'effects') renderEffects(body);
     if (mode === 'titles') renderTitles(body);
     if (mode === 'clip') renderClip(body);
-    renderTip();
+    markTask();
   }
 
   function thumbFor(id, cls) {
@@ -297,13 +292,15 @@
   function renderClips(body) {
     const ids = project.order.filter((id) => project.media[id]);
     if (!ids.length) {
-      body.append(h('div', { class: 'empty' },
-        h('h3', { text: 'Add your photos, videos and music' }),
-        h('p', { text: 'Drop them anywhere on this page, or choose them from your computer.' }),
+      body.append(h('div', { class: 'empty welcome' },
+        h('img', { src: 'images/welcome.svg', alt: '', width: '260', height: '150' }),
+        h('h3', { text: 'Make a movie from your photos and videos' }),
+        h('p', { text: 'Drop them anywhere on this page, or choose them from your computer. Add music, titles and transitions, then save it to share.' }),
         h('div', { class: 'row' },
           h('button', { type: 'button', class: 'btn primary', onclick: () => $('pick-any').click() }, icon('plus'), 'Choose files'),
+          h('button', { type: 'button', class: 'btn', id: 'try-example', onclick: loadExample }, icon('play'), 'Try an example'),
         ),
-        h('p', { class: 'small', text: 'They stay on your computer. Nothing is uploaded.' }),
+        h('p', { class: 'small' }, icon('lock'), 'Nothing is uploaded. Your files stay on your computer.'),
       ));
       return;
     }
@@ -339,6 +336,55 @@
     }
     body.append(list);
     body.append(h('div', { class: 'bar-row' }, h('button', { type: 'button', class: 'btn small', onclick: () => $('pick-any').click() }, icon('plus'), 'Add more')));
+  }
+
+  // The example movie: free sample photos and an original tune, packed in examples/launch-day.js.
+  // It's a script because the page may load its own scripts but not fetch files.
+  let exampleLoading = false;
+  async function loadExample() {
+    if (exampleLoading) return;
+    exampleLoading = true;
+    const button = $('try-example');
+    if (button) button.disabled = true;
+    say('Getting the example ready…');
+    try {
+      if (!window.LM_EXAMPLE) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'examples/launch-day.js?v=' + core.VERSION;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('The example didn\'t load'));
+          document.head.append(script);
+        });
+      }
+      const ex = window.LM_EXAMPLE;
+      const morning = new Date(2026, 6, 18, 9, 0).getTime();
+      const files = ex.files.map((f) => {
+        const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
+        return new File([bytes], f.name, { type: f.type, lastModified: morning + f.minutes * 60000 });
+      });
+      await addFiles(files, project.items.length);
+      change((p) => {
+        if (p.name === 'My movie') p.name = ex.title;
+        core.autoMovie(p, { style: 'party', title: ex.title, credits: ex.credits });
+        for (const it of p.items) {
+          const m = it.mediaId && p.media[it.mediaId];
+          const f = m && ex.files.find((x) => x.name === m.name && x.words);
+          if (f) it.caption = core.makeCaption({ text: f.words, style: 'fun', anim: 'fade' });
+        }
+      }, 'Here\'s an example movie. Change anything you like, or choose New movie to make your own.');
+      selected = -1;
+      setMode('clips');
+      renderBoard();
+      player.seek(0);
+      player.play();
+    } catch (e) {
+      console.error(e);
+      say('The example couldn\'t be loaded. Please try again.');
+    } finally {
+      exampleLoading = false;
+      if (button) button.disabled = false;
+    }
   }
 
   function useClip(id) {
@@ -406,9 +452,9 @@
     if (items.length < 2) {
       body.append(h('p', { class: 'hint', text: 'Transitions go between two clips. Put at least two clips on the storyboard first.' }));
     } else if (target.kind === 'gap') {
-      body.append(h('p', { class: 'hint', text: 'Between ' + core.label(project, items[target.index - 1]) + ' and ' + core.label(project, items[target.index]) + '.' }));
+      body.append(h('p', { class: 'hint', text: 'Between ' + core.label(project, items[target.index - 1]) + ' and ' + core.label(project, items[target.index]) + '. Point at a transition to see it move.' }));
     } else {
-      body.append(h('p', { class: 'hint', text: 'Nothing chosen, so the transition you pick goes between every clip. To change just one, click a circle between two clips on the storyboard.' }));
+      body.append(h('p', { class: 'hint', text: 'Nothing chosen, so the transition you pick goes between every clip. To change just one, click a circle between two clips on the storyboard. Point at a transition to see it move.' }));
     }
     const out = h('output', { text: secs(len) });
     const step = (d) => {
@@ -643,13 +689,23 @@
     }
 
     const styles = h('div', { class: 'styles' });
+    // Each look is shown on the background that's chosen (words on a clip: on a dark picture).
+    const paintStyles = () => {
+      const bg = f.where === 'on' ? '#26313f' : f.bg;
+      for (const b of styles.children) {
+        const st = draw.STYLES[b.dataset.style];
+        b.style.setProperty('--sample-bg', bg);
+        b.style.setProperty('--sample-ink', draw.isLight(bg) ? st.dark : st.light);
+      }
+    };
     for (const s of core.TITLE_STYLES) {
-      styles.append(h('button', { type: 'button', class: 'style', 'aria-pressed': f.style === s.id ? 'true' : 'false', onclick: (e) => {
+      styles.append(h('button', { type: 'button', class: 'style', 'data-style': s.id, 'aria-pressed': f.style === s.id ? 'true' : 'false', onclick: (e) => {
         f.style = s.id;
         for (const b of styles.children) b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false');
         previewTitle();
       } }, h('b', { class: 'f-' + s.id, text: 'Aa' }), h('span', { text: s.name })));
     }
+    paintStyles();
     form.append(h('fieldset', {}, h('legend', { text: 'Look' }), styles));
 
     if (!credits) {
@@ -681,6 +737,7 @@
         const b = h('button', { type: 'button', class: 'swatch', 'aria-label': names[c] || c, title: names[c] || c, 'aria-pressed': f.bg === c ? 'true' : 'false', onclick: (e) => {
           f.bg = c;
           for (const x of sw.children) x.setAttribute('aria-pressed', x === e.currentTarget ? 'true' : 'false');
+          paintStyles();
           previewTitle();
         } });
         b.style.background = c;
@@ -818,8 +875,10 @@
       ));
       if (m && m.hasAudio) {
         const vol = h('input', { type: 'range', min: '0', max: '100', value: String(Math.round(Math.min(1, it.volume) * 100)), 'aria-label': 'Sound volume for this clip' });
+        fill(vol);
         let before = null;
         vol.addEventListener('input', () => {
+          fill(vol);
           if (before == null) before = JSON.stringify(project);
           project.items[i].volume = Number(vol.value) / 100;
           player.setProject(project);
@@ -942,9 +1001,13 @@
     }, pic, h('span', { class: 'frame-label', text: name }));
   }
 
+  let seen = null; // ids already on the storyboard, so new ones can slide in
   function renderBoard() {
     const strip = $('strip');
     const lay = core.layout(project);
+    const before = seen;
+    seen = new Set(project.items.map((x) => x.id));
+    let arriving = 0;
     strip.replaceChildren();
     strip.classList.toggle('empty-strip', !project.items.length);
     project.items.forEach((it, i) => {
@@ -966,11 +1029,16 @@
           },
         }, tr ? short : '+')));
       }
-      strip.append(h('li', {}, frameFor(it, i, lay)));
+      const f = frameFor(it, i, lay);
+      if (before && !before.has(it.id) && !reduceMotion) {
+        f.classList.add('is-new');
+        f.querySelector('.frame-pic').style.animationDelay = Math.min(arriving++, 12) * 45 + 'ms';
+      }
+      strip.append(h('li', {}, f));
     });
     strip.append(h('li', { class: 'end-slot' }, h('div', { class: 'end-drop', text: project.items.length ? 'Drag more clips here' : 'Drag photos and videos here to start your movie, or try AutoMovie.' })));
     $('board-hint').textContent = project.items.length
-      ? 'Drag clips to change the order. Double-click one to play from there.'
+      ? 'Click a clip to change it, or a circle between two clips for a transition. Drag clips to change the order.'
       : 'This is where your movie comes together.';
   }
 
@@ -1078,6 +1146,7 @@
       const m = project.media[mu.mediaId];
       const len = mu.out - mu.in;
       ul.append(h('li', { class: 'song', title: m.name },
+        h('span', { class: 'wave', 'aria-hidden': 'true' }),
         h('span', { text: core.baseName(m.name) }),
         h('small', { text: core.timecode(len) }),
         h('button', { type: 'button', 'aria-label': 'Take ' + m.name + ' out of the music', onclick: () => change((p) => { p.music.splice(i, 1); }, 'Took ' + core.baseName(m.name) + ' out of the music.') }, icon('close'))));
@@ -1091,6 +1160,7 @@
 
   let balanceBefore = null;
   $('balance').addEventListener('input', (e) => {
+    fill(e.target);
     if (balanceBefore == null) balanceBefore = JSON.stringify(project);
     project.balance = Number(e.target.value) / 100;
     player.setProject(project);
@@ -1106,10 +1176,45 @@
 
   // ---------- the monitor ----------
 
-  for (const [id, a] of Object.entries(core.ASPECTS)) $('aspect').append(h('option', { value: id, text: a.name + ' (' + id + ')' }));
-  for (const [id, name] of Object.entries(core.FITS)) $('fit').append(h('option', { value: id, text: name }));
-  $('aspect').addEventListener('change', (e) => change((p) => { p.aspect = e.target.value; }, 'Shape: ' + core.ASPECTS[e.target.value].name + '.'));
-  $('fit').addEventListener('change', (e) => change((p) => { p.fit = e.target.value; }));
+  // Shape and Edges: a row of buttons where one is chosen (arrow keys move between them).
+  function segmented(box, options, onPick) {
+    for (const o of options) {
+      box.append(h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', 'data-value': o.value, title: o.title || null, onclick: () => onPick(o.value) },
+        o.shape ? h('span', { class: 'shape shape-' + o.shape, 'aria-hidden': 'true' }) : null, o.label));
+    }
+    box.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      const buttons = [...box.children];
+      const i = buttons.indexOf(document.activeElement);
+      const next = buttons[(i + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length];
+      next.focus();
+      next.click();
+    });
+  }
+  const SHAPES = { '16:9': 'wide', '9:16': 'tall', '1:1': 'square', '4:3': 'tv' };
+  segmented($('aspect'), Object.entries(core.ASPECTS).map(([value, a]) => ({ value, label: a.name, shape: SHAPES[value], title: a.name + ' (' + value + ')' })),
+    (v) => { if (v !== project.aspect) change((p) => { p.aspect = v; }, 'Shape: ' + core.ASPECTS[v].name.toLowerCase() + '.'); });
+  const FIT_LABELS = { blur: 'Blurred', bars: 'Black bars', fill: 'Fill' };
+  segmented($('fit'), Object.entries(core.FITS).map(([value, title]) => ({ value, label: FIT_LABELS[value], title: title + ': for photos and videos that aren\'t the same shape as the movie' })),
+    (v) => { if (v !== project.fit) change((p) => { p.fit = v; }); });
+
+  function renderLook() {
+    for (const [id, value] of [['aspect', project.aspect], ['fit', project.fit]]) {
+      for (const b of $(id).children) {
+        const on = b.dataset.value === value;
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+      }
+    }
+  }
+
+  // Sliders fill in up to the handle.
+  function fill(input) {
+    const min = Number(input.min || 0);
+    const max = Number(input.max || 100);
+    input.style.setProperty('--fill', (((Number(input.value) - min) / (max - min || 1)) * 100).toFixed(2) + '%');
+  }
 
   $('play').addEventListener('click', () => {
     if (!project.items.length) return say('Add some photos or videos first.');
@@ -1132,6 +1237,7 @@
     $('time').textContent = core.timecode(t) + ' / ' + core.timecode(total);
     const s = $('seek');
     if (document.activeElement !== s) s.value = total > 0 ? Math.round((t / total) * 1000) : 0;
+    fill(s);
   }
 
   function sizeCanvas() {
@@ -1167,11 +1273,15 @@
     }
     const box = $('auto-styles');
     box.querySelectorAll('.choice').forEach((x) => x.remove());
+    autoPreviews = [];
     core.AUTO_STYLES.forEach((s, i) => {
+      const c = h('canvas', { width: '320', height: '180', 'aria-hidden': 'true' });
+      autoPreviews.push([s.id, c]);
       box.append(h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'auto-style', value: s.id, checked: i === 0 }),
-        h('span', {}, h('b', { text: s.name }), h('small', { text: s.note }))));
+        c, h('span', {}, h('b', { text: s.name }), h('small', { text: s.note }))));
     });
     $('auto-title-text').value = core.suggestTitle(visuals.map((m) => m.lastModified));
+    drawAutoPreviews();
     const photos = visuals.filter((m) => m.kind === 'photo').length;
     const parts = [];
     if (photos) parts.push(plural(photos, 'photo'));
@@ -1180,6 +1290,38 @@
     $('auto-note').textContent = 'Uses ' + parts.join(', ') + '.' + (songs.length ? ' Photos are timed to fit the music.' : ' Tip: add a song first and AutoMovie fits the photos to it.') + (project.items.length ? ' This replaces what\'s on the storyboard now (you can undo it).' : '');
     $('auto-dialog').showModal();
   }
+
+  // Each AutoMovie style, drawn with the real compositor from your own clips' thumbnails.
+  let autoPreviews = [];
+  let autoTimer = 0;
+  function drawAutoPreviews() {
+    clearTimeout(autoTimer);
+    let waiting = false;
+    const src = {
+      frame: (item) => {
+        const img = lib.thumbImage(item.mediaId);
+        if (!img) waiting = true;
+        return img ? { img, w: img.naturalWidth, h: img.naturalHeight, rot: 0 } : null;
+      },
+    };
+    for (const [style, canvas] of autoPreviews) {
+      const copy = JSON.parse(JSON.stringify(project));
+      copy.aspect = '16:9';
+      if (!core.autoMovie(copy, { style, title: $('auto-title-text').value.trim() || undefined })) continue;
+      const lay = core.layout(copy);
+      let t = 2;
+      if (style === 'oldmovie') t = lay.starts[1] + lay.durs[1] * 0.5;
+      if (style === 'party' && copy.items.length > 2) t = lay.starts[2] + lay.overlaps[2] * 0.32;
+      if (style === 'music') t = 1.4;
+      const comp = new draw.Compositor(canvas.width, canvas.height);
+      comp.render(canvas.getContext('2d'), copy, lay, t, src);
+    }
+    if (waiting) autoTimer = setTimeout(drawAutoPreviews, 250);
+  }
+  $('auto-title-text').addEventListener('input', () => {
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(drawAutoPreviews, 150);
+  });
 
   $('auto-form').addEventListener('submit', (e) => {
     const style = (document.querySelector('input[name="auto-style"]:checked') || {}).value || 'classic';
@@ -1213,11 +1355,15 @@
     const pick = tallest >= 1000 || !tallest ? '1080' : '720';
     const box = $('save-sizes');
     box.querySelectorAll('.choice').forEach((x) => x.remove());
+    const pictures = { 1080: 'tv', 720: 'laptop', 480: 'mail' };
     for (const q of ['1080', '720', '480']) {
       const Q = core.QUALITIES[q];
       const size = core.outputSize(project.aspect, q);
       box.append(h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'save-size', value: q, checked: q === pick }),
-        h('span', {}, h('b', { text: Q.name + ' (' + size.width + ' × ' + size.height + ')' }), h('small', { text: Q.note + '. Up to about ' + core.friendlySize(core.estimateSize(lay.total, q)) + '.' }))));
+        icon(pictures[q]),
+        h('b', { text: Q.name }),
+        h('small', { text: size.width + ' × ' + size.height }),
+        h('small', { text: Q.note + '. Up to about ' + core.friendlySize(core.estimateSize(lay.total, q)) + '.' })));
     }
     $('save-name').value = project.name;
     $('save-note').textContent = core.friendlyLength(lay.total) + ' long, ' + core.ASPECTS[project.aspect].name.toLowerCase() + ' shape. It\'s saved as an MP4, which plays on phones, TVs and computers and can go on YouTube, WhatsApp and Facebook.';
@@ -1451,6 +1597,7 @@
     refresh();
     setSaved(storageWorks ? 'Saved in this browser' : 'Not kept: this browser won\'t let pages keep files');
     store.persist();
+    if (!project.items.length && !reduceMotion) player.intro();
     document.body.classList.add('ready');
   }
 

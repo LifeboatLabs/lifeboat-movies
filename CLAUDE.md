@@ -19,7 +19,17 @@ titles, transitions, effects, AutoMovie, saved as an MP4. Live at https://lifebo
   Opus where the browser has no AAC encoder (Firefox, Linux); VP9 if there's no H.264.
 - `src/store.js`: IndexedDB (the project JSON and the files). `src/app.js`: the screen.
 - `fonts/`: interface font (Atkinson Hyperlegible Next) and the title fonts, all OFL, converted with `tools/make-fonts.py`.
-- `tools/record-demo.py`: records `images/demo.gif`, `images/screenshot.jpg` and `og-image.png`.
+- `examples/launch-day.js`: the "Try an example" movie (CC0 and public domain photos from scikit-image, two clips made
+  from them, an original tune) as base64 in a script, because the CSP lets the page load its own scripts but not fetch.
+  Made by `tools/make-example.py`.
+- `images/`: `sprocket.svg` (the film strip's holes), `wave.svg` (music pills), `welcome.svg` (the first screen).
+- `tools/record-demo.py`: records `images/demo.gif`, `images/screenshot.jpg` and `og-image.png` (from `tools/og-image.html`).
+
+## Look
+A movie maker window, remastered: glossy blue title bar, white panels floating on a cool grey desk, the storyboard as a
+real strip of film (sprocket holes, gold for what's chosen). One typeface (Atkinson Hyperlegible Next), orange only for
+saving and focus. The one moment of motion nobody asked for: the film leader counting down 3, 2, 1 on an empty
+monitor when the page opens (not with reduced motion). Clips slide onto the strip when added; AutoMovie's cascade in.
 
 ## Rules
 - No build step, no dependencies, plain browser JavaScript. No inline scripts or styles (the CSP blocks them).

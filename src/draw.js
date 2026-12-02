@@ -799,15 +799,7 @@
       reset(c);
       const at = core.at(lay, t);
       if (!at) {
-        c.fillStyle = '#0b0f16';
-        c.fillRect(0, 0, w, h);
-        if (this.emptyText) {
-          c.fillStyle = '#8fa3bd';
-          c.textAlign = 'center';
-          c.textBaseline = 'middle';
-          c.font = '700 ' + Math.round(h * 0.055) + 'px "Atkinson Hyperlegible Next", sans-serif';
-          c.fillText(this.emptyText, w / 2, h / 2);
-        }
+        draw.leader(c, w, h, this.introTime == null ? null : this.introTime);
         return;
       }
       const items = project.items;
@@ -855,6 +847,59 @@
     }
   }
   draw.Compositor = Compositor;
+
+  // An old film leader: counts down 3, 2, 1 when the page opens (t in seconds), then rests
+  // with a line saying where the movie will play (t null).
+  draw.leader = function (c, w, h, t) {
+    reset(c);
+    const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
+    g.addColorStop(0, '#141c29');
+    g.addColorStop(1, '#070a0f');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    const cx = w / 2;
+    const cy = h / 2;
+    const r = Math.min(w, h) * 0.34;
+    const counting = t != null && t < 3;
+    c.strokeStyle = counting ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
+    c.lineWidth = Math.max(1, h / 360);
+    c.beginPath();
+    c.moveTo(0, cy);
+    c.lineTo(w, cy);
+    c.moveTo(cx, 0);
+    c.lineTo(cx, h);
+    c.stroke();
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.arc(cx, cy, r * 0.84, 0, Math.PI * 2);
+    c.stroke();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    if (counting) {
+      const frac = t % 1;
+      c.fillStyle = 'rgba(255,255,255,0.08)';
+      c.beginPath();
+      c.moveTo(cx, cy);
+      c.arc(cx, cy, r * 0.84, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+      c.closePath();
+      c.fill();
+      c.fillStyle = 'rgba(236,242,250,0.92)';
+      c.font = '800 ' + Math.round(r * 1.05) + 'px "Atkinson Hyperlegible Next", sans-serif';
+      c.fillText(String(3 - Math.floor(t)), cx, cy + r * 0.05);
+    } else {
+      const fade = t == null ? 1 : Math.min(1, (t - 3) / 0.5);
+      c.globalAlpha = fade;
+      c.fillStyle = '#c3d0e2';
+      c.font = '800 ' + Math.round(h * 0.058) + 'px "Atkinson Hyperlegible Next", sans-serif';
+      c.fillText('Your movie will play here', cx, cy - h * 0.035);
+      c.fillStyle = '#7d8ea8';
+      c.font = '700 ' + Math.round(h * 0.036) + 'px "Atkinson Hyperlegible Next", sans-serif';
+      c.fillText('Add photos and videos to begin', cx, cy + h * 0.045);
+      c.globalAlpha = 1;
+    }
+  };
 
   // Small previews for the galleries.
   draw.previewTransition = function (canvas, id, A, B, p) {
